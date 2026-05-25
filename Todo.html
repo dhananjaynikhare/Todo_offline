@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Todo App</title>
+
+  <meta name="theme-color" content="#111827" />
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background: #0f172a;
+      color: white;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 450px;
+      background: #111827;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 20px;
+      font-size: 32px;
+    }
+
+    .input-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .input-box input {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      outline: none;
+      font-size: 16px;
+    }
+
+    .input-box button {
+      background: #3b82f6;
+      color: white;
+      border: none;
+      padding: 14px 18px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: 0.3s;
+    }
+
+    .input-box button:hover {
+      background: #2563eb;
+    }
+
+    ul {
+      list-style: none;
+    }
+
+    li {
+      background: #1e293b;
+      padding: 14px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      word-break: break-word;
+    }
+
+    li.completed span {
+      text-decoration: line-through;
+      opacity: 0.6;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .complete-btn {
+      background: #10b981;
+    }
+
+    .delete-btn {
+      background: #ef4444;
+    }
+
+    .actions button {
+      border: none;
+      color: white;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .empty {
+      text-align: center;
+      color: #94a3b8;
+      margin-top: 20px;
+    }
+
+    @media (max-width: 500px) {
+      h1 {
+        font-size: 26px;
+      }
+
+      .input-box {
+        flex-direction: column;
+      }
+
+      .input-box button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app">
+    <h1>📝 Todo App</h1>
+
+    <div class="input-box">
+      <input type="text" id="taskInput" placeholder="Enter task...">
+      <button onclick="addTask()">Add</button>
+    </div>
+
+    <ul id="taskList"></ul>
+
+    <p class="empty" id="emptyText">No tasks yet</p>
+  </div>
+
+  <script>
+    const taskInput = document.getElementById('taskInput');
+    const taskList = document.getElementById('taskList');
+    const emptyText = document.getElementById('emptyText');
+
+    let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+
+    function saveTasks() {
+      localStorage.setItem('tasks', JSON.stringify(tasks));
+    }
+
+    function renderTasks() {
+      taskList.innerHTML = '';
+
+      if (tasks.length === 0) {
+        emptyText.style.display = 'block';
+      } else {
+        emptyText.style.display = 'none';
+      }
+
+      tasks.forEach((task, index) => {
+        const li = document.createElement('li');
+
+        if (task.completed) {
+          li.classList.add('completed');
+        }
+
+        li.innerHTML = `
+          <span>${task.text}</span>
+
+          <div class="actions">
+            <button class="complete-btn" onclick="toggleTask(${index})">
+              ${task.completed ? 'Undo' : 'Done'}
+            </button>
+
+            <button class="delete-btn" onclick="deleteTask(${index})">
+              Delete
+            </button>
+          </div>
+        `;
+
+        taskList.appendChild(li);
+      });
+    }
+
+    function addTask() {
+      const text = taskInput.value.trim();
+
+      if (text === '') return;
+
+      tasks.push({
+        text,
+        completed: false
+      });
+
+      saveTasks();
+      renderTasks();
+
+      taskInput.value = '';
+    }
+
+    function toggleTask(index) {
+      tasks[index].completed = !tasks[index].completed;
+      saveTasks();
+      renderTasks();
+    }
+
+    function deleteTask(index) {
+      tasks.splice(index, 1);
+      saveTasks();
+      renderTasks();
+    }
+
+    taskInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        addTask();
+      }
+    });
+
+    renderTasks();
+
+    // Service Worker for Offline Support
+    if ('serviceWorker' in navigator) {
+      const swCode = `
+        self.addEventListener('install', e => {
+          self.skipWaiting();
+        });
+
+        self.addEventListener('fetch', event => {
+          event.respondWith(
+            caches.open('todo-cache').then(cache => {
+              return cache.match(event.request).then(response => {
+                return response || fetch(event.request).then(fetchRes => {
+                  cache.put(event.request, fetchRes.clone());
+                  return fetchRes;
+                });
+              });
+            })
+          );
+        });
+      `;
+
+      const blob = new Blob([swCode], { type: 'application/javascript' });
+      const swURL = URL.createObjectURL(blob);
+
+      navigator.serviceWorker.register(swURL)
+        .then(() => console.log('Service Worker Registered'));
+    }
+  </script>
+</body>
+</html>
